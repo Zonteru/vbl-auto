@@ -2,12 +2,12 @@
 
 Script Luau satu file untuk **auto redeem code** dan **auto spin** (Styles + Abilities) di Volleyball Legends. Tanpa key, tanpa dependency luar, jalan di Delta / Xeno / Wave / Solara dan executor mobile/PC sejenis.
 
-## Cara pakai (setelah di-push ke GitHub)
+## Cara pakai
 
-Ganti `USER` dan `REPO` sesuai punya kamu, lalu paste satu baris ini di executor:
+Paste satu baris ini di executor:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/USER/REPO/main/vbl_auto.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Zonteru/vbl-auto/main/vbl_auto.lua"))()
 ```
 
 Syarat & urutan singkat:
@@ -66,7 +66,7 @@ Kalau ada code baru, tinggal tambahkan di list itu lalu push ulang ke GitHub.
 
 - tunggu ±5 menit, atau
 - tambahkan query di URL: `.../vbl_auto.lua?v=2` (naikkan angkanya tiap update), atau
-- pakai jsDelivr: `https://cdn.jsdelivr.net/gh/USER/REPO@main/vbl_auto.lua`.
+- pakai jsDelivr: `https://cdn.jsdelivr.net/gh/Zonteru/vbl-auto@main/vbl_auto.lua`.
 
 ## Test lokal (opsional)
 

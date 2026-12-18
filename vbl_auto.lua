@@ -3,7 +3,7 @@
     Single-file Luau script. No key, no external dependencies.
 
     Use in Delta / Xeno / Wave / Solara and similar executors:
-        loadstring(game:HttpGet("https://raw.githubusercontent.com/<you>/<repo>/main/vbl_auto.lua"))()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/Zonteru/vbl-auto/main/vbl_auto.lua"))()
 
     Edit CONFIG below (on GitHub) when new codes drop.
     Auto redeem needs Level 15+ and a lobby (Codes tab lives inside Shop).
