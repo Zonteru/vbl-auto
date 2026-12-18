@@ -28,6 +28,8 @@ local CONFIG = {
     maxSoftRejectsInRow = 6,     -- stop after this many "false" roll results
 }
 
+local VERSION = "v3"
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -324,7 +326,7 @@ local subtitleLabel = make("TextLabel", {
     Size = UDim2.new(1, -108, 0, 14),
     Position = UDim2.new(0, 32, 0, 23),
     BackgroundTransparency = 1,
-    Text = "Redeem codes + auto spin",
+    Text = "Redeem codes + auto spin - " .. VERSION,
     Font = FONT,
     TextSize = 11,
     TextColor3 = C.muted,
@@ -1902,5 +1904,5 @@ else
     setStatus("Ready.")
 end
 
-log("loaded - use the VBL Auto window to toggle Auto spin styles / abilities")
+log("loaded " .. VERSION .. " - use the VBL Auto window to toggle Auto spin styles / abilities")
 
