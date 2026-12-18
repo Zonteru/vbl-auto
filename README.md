@@ -7,7 +7,7 @@ Script Luau satu file untuk **auto redeem code** dan **auto spin** (Styles + Abi
 Paste satu baris ini di executor:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Zonteru/vbl-auto/main/vbl_auto.lua"))()
+loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/Zonteru/vbl-auto@main/vbl_auto.lua"))()
 ```
 
 Syarat & urutan singkat:
@@ -60,13 +60,21 @@ local CONFIG = {
 
 Kalau ada code baru, tinggal tambahkan di list itu lalu push ulang ke GitHub.
 
-## Update di GitHub dan masalah cache URL
+## Update script dan cache URL
 
-`raw.githubusercontent.com` bisa di-cache beberapa menit. Kalau habis edit file tapi script yang jalan masih versi lama:
+URL-nya sengaja dipatok ke jsDelivr biar **nggak pernah berubah**:
 
-- tunggu ±5 menit, atau
-- tambahkan query di URL: `.../vbl_auto.lua?v=2` (naikkan angkanya tiap update), atau
-- pakai jsDelivr: `https://cdn.jsdelivr.net/gh/Zonteru/vbl-auto@main/vbl_auto.lua`.
+```text
+https://cdn.jsdelivr.net/gh/Zonteru/vbl-auto@main/vbl_auto.lua
+```
+
+jsDelivr nyimpen cache `@main` sampai ±12 jam. Kalau habis push update dan mau langsung fresh tanpa nunggu, buka link purge ini sekali di browser (atau `HttpGet` lewat executor):
+
+```text
+https://purge.jsdelivr.net/gh/Zonteru/vbl-auto@main/vbl_auto.lua
+```
+
+Tunggu ±5 detik, URL di atas langsung balik versi terbaru. Nggak perlu ganti URL atau nambah `?v=` lagi.
 
 ## Test lokal (opsional)
 
