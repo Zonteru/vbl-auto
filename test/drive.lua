@@ -183,6 +183,31 @@ local tt = toastText():lower()
 check(tt:find("spin failed", 1, true) ~= nil or tt:find("spin stopped", 1, true) ~= nil, "failure toast", toastText())
 check(tt:find("no spin remote", 1, true) ~= nil or tt:find("no spin button", 1, true) ~= nil, "error mentions missing remote/button", toastText())
 
+print("\n== code redeem remote path ==")
+local codeSvc = MOCK.new("Folder")
+codeSvc.Name = "CodeService"
+codeSvc.Parent = MOCK.knitServices
+local codeRf = MOCK.new("Folder")
+codeRf.Name = "RF"
+codeRf.Parent = codeSvc
+local redeemRemote = MOCK.new("RemoteFunction")
+redeemRemote.Name = "Redeem"
+redeemRemote.Parent = codeRf
+MOCK.codeRemoteCalls = {}
+rawset(redeemRemote, "InvokeServer", function(self, code)
+    MOCK.codeRemoteCalls[#MOCK.codeRemoteCalls + 1] = code
+    return "redeemed " .. tostring(code)
+end)
+local redeemedBefore = #(MOCK.redeemed or {})
+click("ResetCodesBtn")
+click("RedeemAllBtn")
+MOCK.step(40)
+check(#MOCK.codeRemoteCalls == 6, "remote redeem called for 6 codes", #MOCK.codeRemoteCalls)
+check(MOCK.codeRemoteCalls[1] == "UPDATE_100", "remote got code string", tostring(MOCK.codeRemoteCalls[1]))
+check(#(MOCK.redeemed or {}) == redeemedBefore, "UI not used when remote works", #(MOCK.redeemed or {}))
+check(toastText():lower():find("submitted 6", 1, true) ~= nil, "remote success toast", toastText())
+check(toastText():find("redeemed LET_IT_SNOW", 1, true) ~= nil, "remote result shown", toastText())
+
 print("\n== drag + minimize ==")
 local window = ctl("Window")
 local titleBar = ctl("TitleBar")

@@ -28,7 +28,7 @@ local CONFIG = {
     maxSoftRejectsInRow = 6,     -- stop after this many "false" roll results
 }
 
-local VERSION = "v3"
+local VERSION = "v4"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -111,6 +111,7 @@ local state = {
     autoAbility = false,
     lucky = CONFIG.defaultLuckySpin == true,
     redeemRunning = false,
+    lastRedeemResult = "",
 }
 
 local spinJobs = { style = 0, ability = 0 }
@@ -498,13 +499,23 @@ makeToggle("autoRedeem", "Auto redeem on load", C.orange)
 local redeemRow = addRow(30)
 local redeemAllBtn = addButton(redeemRow, {
     Name = "RedeemAllBtn",
-    Size = UDim2.new(1, -86, 0, 30),
+    Size = UDim2.new(1, -146, 0, 30),
     Position = UDim2.new(0, 0, 0, 0),
     BackgroundColor3 = C.orange,
     Text = "Redeem all now",
     TextColor3 = C.dark,
 })
 addCorner(redeemAllBtn, 8)
+
+local infoBtn = addButton(redeemRow, {
+    Name = "InfoBtn",
+    Size = UDim2.new(0, 58, 0, 30),
+    Position = UDim2.new(1, -140, 0, 0),
+    BackgroundColor3 = C.panel2,
+    Text = "Info",
+    TextColor3 = C.text,
+})
+addCorner(infoBtn, 8)
 
 local resetBtn = addButton(redeemRow, {
     Name = "ResetCodesBtn",
@@ -601,7 +612,8 @@ local abilityTargetBox = addTextBox("AbilityTargetBox", "e.g. Left Spike, Jump S
 
 local statusLabel = addLabel(body, {
     Name = "StatusLabel",
-    Size = UDim2.new(1, 0, 0, 30),
+    Size = UDim2.new(1, 0, 0, 0),
+    AutomaticSize = Enum.AutomaticSize.Y,
     Text = "Ready.",
     Font = FONT,
     TextSize = 11,
@@ -1634,6 +1646,193 @@ local function spinLoop(kind, token)
     end
 end
 
+-- ---------------------------------------------------------------- code redeem remotes
+-- Some UIs ignore firesignal clicks (mobile builds), so talk to the game's own
+-- code Redeem remote directly when one can be found. UI clicking stays as fallback.
+
+local codeRemoteCache = { list = {}, at = -1000 }
+local CODE_REMOTE_RETRY = 10
+
+local function codeRemoteScore(remote, lowerPath)
+    local name = string.lower(tostring(remote.Name or ""))
+    local score = 0
+    if name:find("redeem", 1, true) ~= nil then
+        score = 85
+    elseif name:find("claim", 1, true) ~= nil then
+        score = 60
+    elseif name:find("submit", 1, true) ~= nil then
+        score = 55
+    elseif name:find("activate", 1, true) ~= nil then
+        score = 50
+    elseif name:find("enter", 1, true) ~= nil then
+        score = 50
+    elseif name:find("apply", 1, true) ~= nil then
+        score = 45
+    elseif name == "use" or name:find("usecode", 1, true) ~= nil
+        or name:find("use_code", 1, true) ~= nil or name:find("use-code", 1, true) ~= nil then
+        score = 65
+    else
+        return 0
+    end
+    if name:find("check", 1, true) ~= nil or name:find("valid", 1, true) ~= nil
+        or name:find("verify", 1, true) ~= nil or name:find("fetch", 1, true) ~= nil
+        or name:find("list", 1, true) ~= nil or name:find("get", 1, true) ~= nil then
+        return 0
+    end
+    local topic = lowerPath:find("code", 1, true) ~= nil
+        or lowerPath:find("promo", 1, true) ~= nil
+        or lowerPath:find("coupon", 1, true) ~= nil
+        or lowerPath:find("gift", 1, true) ~= nil
+    if not topic then
+        return 0
+    end
+    if lowerPath:find("discord", 1, true) ~= nil or lowerPath:find("social", 1, true) ~= nil
+        or lowerPath:find("twitter", 1, true) ~= nil or lowerPath:find("youtube", 1, true) ~= nil then
+        return 0
+    end
+    local okRf, isRf = pcall(function()
+        return remote:IsA("RemoteFunction")
+    end)
+    if okRf and isRf then
+        score = score + 10
+    end
+    return score
+end
+
+local function scanCodeRemotes()
+    local candidates, seen = {}, {}
+
+    local function consider(remote)
+        if seen[remote] then
+            return
+        end
+        seen[remote] = true
+        local okRf, isRf = pcall(function()
+            return remote:IsA("RemoteFunction")
+        end)
+        local okRe, isRe = pcall(function()
+            return remote:IsA("RemoteEvent")
+        end)
+        if not ((okRf and isRf) or (okRe and isRe)) then
+            return
+        end
+        local okPath, path = pcall(function()
+            return remote:GetFullName()
+        end)
+        if not okPath or type(path) ~= "string" then
+            return
+        end
+        local score = codeRemoteScore(remote, string.lower(path))
+        if score > 0 then
+            candidates[#candidates + 1] = {
+                remote = remote,
+                score = score,
+                path = path,
+                isFunction = okRf and isRf,
+            }
+        end
+    end
+
+    local services = findKnitServices()
+    if services then
+        local ok, desc = pcall(function()
+            return services:GetDescendants()
+        end)
+        if ok and desc then
+            for _, d in ipairs(desc) do
+                consider(d)
+            end
+        end
+    end
+    if #candidates == 0 then
+        local ok, desc = pcall(function()
+            return ReplicatedStorage:GetDescendants()
+        end)
+        if ok and desc then
+            for _, d in ipairs(desc) do
+                consider(d)
+            end
+        end
+    end
+
+    table.sort(candidates, function(a, b)
+        if a.score ~= b.score then
+            return a.score > b.score
+        end
+        return a.path < b.path
+    end)
+    return candidates
+end
+
+local function getCodeRemotes(force)
+    local c = codeRemoteCache
+    local now = os.clock()
+    local alive = #c.list > 0
+    if alive then
+        for _, item in ipairs(c.list) do
+            if not item.remote.Parent then
+                alive = false
+                break
+            end
+        end
+    end
+    if not force then
+        if alive then
+            return c.list
+        end
+        if #c.list == 0 and (now - c.at) < CODE_REMOTE_RETRY then
+            return c.list
+        end
+    end
+    c.at = now
+    c.list = scanCodeRemotes()
+    if #c.list > 0 then
+        log("code remote: " .. c.list[1].path)
+    end
+    return c.list
+end
+
+local function redeemViaRemote(code)
+    local list = getCodeRemotes(false)
+    if #list == 0 then
+        list = getCodeRemotes(true)
+    end
+    local errs = {}
+    for i, cand in ipairs(list) do
+        if i > 3 then
+            break
+        end
+        local remote = cand.remote
+        if remote.Parent then
+            if cand.isFunction then
+                local ok, res = pcall(function()
+                    return remote:InvokeServer(code)
+                end)
+                if ok then
+                    if res == false then
+                        errs[#errs + 1] = tostring(remote.Name) .. "=false"
+                    elseif res == nil then
+                        return true, "sent (" .. tostring(remote.Name) .. ")"
+                    else
+                        return true, tostring(res)
+                    end
+                else
+                    errs[#errs + 1] = tostring(res)
+                end
+            else
+                local ok, err = pcall(function()
+                    remote:FireServer(code)
+                end)
+                if ok then
+                    return true, "sent (" .. tostring(remote.Name) .. ")"
+                end
+                errs[#errs + 1] = tostring(err)
+            end
+        end
+    end
+    return false, table.concat(errs, "; ")
+end
+
 -- ---------------------------------------------------------------- auto redeem
 
 local function tryRedeemAttempt(tb, useBtn, text)
@@ -1730,57 +1929,106 @@ local function runRedeem(force, fromAuto)
             return state.unloaded or (fromAuto and state.autoRedeem ~= true)
         end
 
-        setStatus("Codes: locating Shop > Codes ...")
-        local tb, use, clickedShop = nil, nil, false
-        for _ = 1, 5 do
+        local function redeemThroughUI()
+            setStatus("Codes: locating Shop > Codes ...")
+            local tb, use, clickedShop = nil, nil, false
+            for _ = 1, 5 do
+                if cancelled() then
+                    return 0
+                end
+                local newTb, newUse, flag = tryPrepareCodesUI(clickedShop)
+                clickedShop = flag == true
+                tb = newTb or tb
+                use = newUse or use
+                if tb and use then
+                    break
+                end
+                task.wait(0.6)
+            end
             if cancelled() then
-                return
+                return 0
             end
-            local newTb, newUse, flag = tryPrepareCodesUI(clickedShop)
-            clickedShop = flag == true
-            tb = newTb or tb
-            use = newUse or use
-            if tb and use then
-                break
+            if not (tb and use) then
+                notify("Codes", "couldn't find the code box / Use Code button - open Shop > Codes (Level 15+)", "error")
+                return 0
             end
-            task.wait(0.6)
+
+            local count = 0
+            for _, code in ipairs(pending) do
+                if cancelled() then
+                    setStatus("Codes: stopped at " .. tostring(code))
+                    return count
+                end
+                if not tb.Parent then
+                    tb = findCodeBox()
+                end
+                if not use.Parent then
+                    use = findUseCodeButton()
+                end
+                if not (tb and use) then
+                    notify("Codes", "code UI disappeared after " .. count .. " code(s)", "warn")
+                    break
+                end
+                setStatus("Codes (UI): " .. code .. " (" .. (count + 1) .. "/" .. #pending .. ")")
+                if tryRedeemAttempt(tb, use, code) then
+                    count = count + 1
+                    markTried(code)
+                    saveCache()
+                end
+                task.wait(0.6)
+            end
+            return count
         end
-        if cancelled() then
-            return
-        end
-        if not (tb and use) then
-            notify("Codes", "couldn't find the code box / Use Code button - open Shop > Codes (Level 15+)", "error")
+
+        local remotes = getCodeRemotes(true)
+        if #remotes == 0 then
+            local done = redeemThroughUI()
+            if done > 0 then
+                notify("Codes", "submitted " .. done .. " code(s) via UI - check your spins", "success")
+            elseif not cancelled() then
+                notify("Codes", "no code was submitted", "error")
+            end
             return
         end
 
+        log("redeeming via " .. remotes[1].path)
         local done = 0
+        local lastDetail = ""
+        local failures = {}
         for _, code in ipairs(pending) do
             if cancelled() then
                 setStatus("Codes: stopped at " .. tostring(code))
                 return
             end
-            if not tb.Parent then
-                tb = findCodeBox()
-            end
-            if not use.Parent then
-                use = findUseCodeButton()
-            end
-            if not (tb and use) then
-                notify("Codes", "code UI disappeared after " .. done .. " code(s)", "warn")
-                break
-            end
             setStatus("Codes: " .. code .. " (" .. (done + 1) .. "/" .. #pending .. ")")
-            if tryRedeemAttempt(tb, use, code) then
+            local okRedeem, detail = redeemViaRemote(code)
+            if okRedeem then
                 done = done + 1
+                lastDetail = tostring(detail or "")
+                state.lastRedeemResult = code .. " -> " .. lastDetail
                 markTried(code)
                 saveCache()
+                setStatus("Codes: " .. code .. " -> " .. lastDetail)
+            else
+                table.insert(failures, code)
+                state.lastRedeemResult = code .. " failed: " .. tostring(detail)
+                setStatus("Codes: " .. code .. " remote failed: " .. tostring(detail))
             end
-            task.wait(0.6)
+            task.wait(0.8)
+        end
+
+        if #failures > 0 and not cancelled() then
+            pending = failures
+            done = done + redeemThroughUI()
         end
 
         if done > 0 then
-            notify("Codes", "submitted " .. done .. " code(s) - check your spins", "success")
-        else
+            local msg = "submitted " .. done .. " code(s) - check your spins"
+            if lastDetail ~= "" and lastDetail ~= "sent" then
+                msg = msg .. " (" .. lastDetail .. ")"
+            end
+            notify("Codes", msg, "success")
+        elseif not cancelled() then
             notify("Codes", "no code was submitted", "error")
         end
     end)
@@ -1849,6 +2097,53 @@ resetBtn.MouseButton1Click:Connect(function()
     end
     clearTried()
     notify("Codes", "code cache cleared - Redeem all now will retry every code", "success")
+end)
+
+local function signalCount(sig)
+    if sig == nil or type(getconnections) ~= "function" then
+        return -1
+    end
+    local ok, list = pcall(getconnections, sig)
+    if ok and type(list) == "table" then
+        return #list
+    end
+    return -1
+end
+
+local function collectDebugInfo()
+    local parts = {}
+    parts[#parts + 1] = "build " .. VERSION
+    parts[#parts + 1] = "firesignal=" .. (type(firesignal) == "function" and "yes" or "no")
+    parts[#parts + 1] = "getconnections=" .. (type(getconnections) == "function" and "yes" or "no")
+    local use = findUseCodeButton()
+    if use then
+        parts[#parts + 1] = string.format(
+            "useBtn=%s(%s) click=%d act=%d down=%d up=%d",
+            tostring(use.Name),
+            tostring(use.ClassName),
+            signalCount(use.MouseButton1Click),
+            signalCount(use.Activated),
+            signalCount(use.MouseButton1Down),
+            signalCount(use.MouseButton1Up)
+        )
+    else
+        parts[#parts + 1] = "useBtn=none"
+    end
+    local remotes = getCodeRemotes(true)
+    parts[#parts + 1] = "codeRemotes=" .. tostring(#remotes)
+    for i = 1, math.min(3, #remotes) do
+        parts[#parts + 1] = tostring(remotes[i].path) .. "(" .. tostring(remotes[i].score) .. ")"
+    end
+    if state.lastRedeemResult and state.lastRedeemResult ~= "" then
+        parts[#parts + 1] = "last=" .. state.lastRedeemResult
+    end
+    return table.concat(parts, " | ")
+end
+
+infoBtn.MouseButton1Click:Connect(function()
+    local info = collectDebugInfo()
+    log(info)
+    notify("Info", info, "info")
 end)
 
 delayBox.FocusLost:Connect(function()
