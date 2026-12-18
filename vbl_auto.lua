@@ -1638,8 +1638,9 @@ local function tryRedeemAttempt(tb, useBtn, text)
     if not tb or not tb.Parent or not useBtn or not useBtn.Parent then
         return false
     end
+    -- Setting Text is enough: Roblox fires GetPropertyChangedSignal("Text") and
+    -- Changed by itself. TextBox has no TextChanged event (that is what broke v1).
     tb.Text = text
-    fireEvent(tb.TextChanged, text)
     task.wait(0.05)
     if state.unloaded then
         return false
