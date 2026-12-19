@@ -50,7 +50,7 @@ check(type(MOCK.env.__VBLAutoUnload) == "function", "unload hook installed")
 
 print("\n== auto redeem (fresh) ==")
 MOCK.step(45)
-local expected = { "UPDATE_100", "TSH_IS_BACK", "CLANS", "UPDATE_99", "SEASON_21", "LET_IT_SNOW" }
+local expected = { "UPDATE_100", "TSH_IS_BACK", "CLANS" }
 local function seqEq(list, exp, offset)
     offset = offset or 0
     for i, v in ipairs(exp) do
@@ -62,12 +62,12 @@ local function seqEq(list, exp, offset)
 end
 
 local redeemed = MOCK.redeemed or {}
-check(#redeemed == 6, "6 codes submitted", #redeemed .. " -> " .. join(redeemed))
+check(#redeemed == 3, "3 codes submitted", #redeemed .. " -> " .. join(redeemed))
 check(seqEq(redeemed, expected), "codes submitted in order", join(redeemed))
 check(MOCK.shopClicks == 1, "Shop clicked once", MOCK.shopClicks)
 check(MOCK.tabClicks == 1, "Codes tab clicked once", MOCK.tabClicks)
 check((MOCK.fs["vbl_auto_cache.json"] or ""):find("UPDATE_100", 1, true) ~= nil, "cache file saved")
-check(toastText():lower():find("submitted 6", 1, true) ~= nil, "success toast shown", toastText())
+check(toastText():lower():find("submitted 3", 1, true) ~= nil, "success toast shown", toastText())
 
 print("\n== cache skip on re-run ==")
 click("Toggle_autoRedeem")
@@ -75,7 +75,7 @@ check(ctl("Toggle_autoRedeem").Text == "OFF", "toggle off")
 click("Toggle_autoRedeem")
 check(ctl("Toggle_autoRedeem").Text == "ON", "toggle on again")
 MOCK.step(10)
-check(#(MOCK.redeemed or {}) == 6, "no duplicate submits when cache has all codes", #(MOCK.redeemed or {}))
+check(#(MOCK.redeemed or {}) == 3, "no duplicate submits when cache has all codes", #(MOCK.redeemed or {}))
 check(toastText():lower():find("already tried", 1, true) ~= nil, "already-tried toast", toastText())
 
 print("\n== level gate + reset + force ==")
@@ -85,15 +85,15 @@ check(toastText():lower():find("cache cleared", 1, true) ~= nil, "reset clears c
 check((MOCK.fs["vbl_auto_cache.json"] or ""):find("UPDATE_100", 1, true) == nil, "cache file cleared")
 click("RedeemAllBtn")
 MOCK.step(4)
-check(#(MOCK.redeemed or {}) == 6, "no code submitted below level 15", #(MOCK.redeemed or {}))
+check(#(MOCK.redeemed or {}) == 3, "no code submitted below level 15", #(MOCK.redeemed or {}))
 check(toastText():find("Level 15", 1, true) ~= nil, "level 15 toast", toastText())
 MOCK.level.Value = 15
 click("RedeemAllBtn")
 MOCK.step(40)
 redeemed = MOCK.redeemed or {}
-check(#redeemed == 12, "force redeem submits all 6 again", #redeemed)
-check(seqEq(redeemed, expected, 6), "second batch in order", join(redeemed))
-check(toastText():lower():find("submitted 6", 1, true) ~= nil, "force redeem success toast", toastText())
+check(#redeemed == 6, "force redeem submits all 3 again", #redeemed)
+check(seqEq(redeemed, expected, 3), "second batch in order", join(redeemed))
+check(toastText():lower():find("submitted 3", 1, true) ~= nil, "force redeem success toast", toastText())
 
 print("\n== auto spin styles (target stop) ==")
 MOCK.styleIndex = 0
@@ -202,11 +202,11 @@ local redeemedBefore = #(MOCK.redeemed or {})
 click("ResetCodesBtn")
 click("RedeemAllBtn")
 MOCK.step(40)
-check(#MOCK.codeRemoteCalls == 6, "remote redeem called for 6 codes", #MOCK.codeRemoteCalls)
+check(#MOCK.codeRemoteCalls == 3, "remote redeem called for 3 codes", #MOCK.codeRemoteCalls)
 check(MOCK.codeRemoteCalls[1] == "UPDATE_100", "remote got code string", tostring(MOCK.codeRemoteCalls[1]))
 check(#(MOCK.redeemed or {}) == redeemedBefore, "UI not used when remote works", #(MOCK.redeemed or {}))
-check(toastText():lower():find("submitted 6", 1, true) ~= nil, "remote success toast", toastText())
-check(toastText():find("redeemed LET_IT_SNOW", 1, true) ~= nil, "remote result shown", toastText())
+check(toastText():lower():find("submitted 3", 1, true) ~= nil, "remote success toast", toastText())
+check(toastText():find("redeemed CLANS", 1, true) ~= nil, "remote result shown", toastText())
 
 print("\n== drag + minimize ==")
 local window = ctl("Window")

@@ -13,12 +13,9 @@
 
 local CONFIG = {
     codes = {
-        "UPDATE_100",
-        "TSH_IS_BACK",
-        "CLANS",
-        "UPDATE_99",
-        "SEASON_21",
-        "LET_IT_SNOW",
+        "UPDATE_100",   -- 5 Lucky Style Spins
+        "TSH_IS_BACK",  -- 5 Lucky Style Spins
+        "CLANS",        -- 5 Lucky Ability Spins
     },
     autoRedeemOnLoad = true,     -- run redeem automatically after injection
     defaultSpinDelay = 0.7,      -- seconds between spins
@@ -28,7 +25,7 @@ local CONFIG = {
     maxSoftRejectsInRow = 6,     -- stop after this many "false" roll results
 }
 
-local VERSION = "v4"
+local VERSION = "v5"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
